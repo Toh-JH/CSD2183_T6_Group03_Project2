@@ -176,25 +176,71 @@ void rebuildAround(int iE) {
 struct Ring { int id; std::vector<Point> pts; };
 
 std::vector<Ring> readCSV(const std::string &fn) {
-    // TODO (Carl Jameson Zabala Padilla)
-    (void)fn;
-    return {};
+    std::ifstream file(fn);
+    if (!file.is_open())
+        throw std::runtime_error("Cannot open file: " + fn);
+
+    std::unordered_map<int, Ring> ringMap;
+    std::string line;
+
+    std::getline(file, line); // skip header
+
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
+
+        std::stringstream ss(line);
+        std::string tok;
+        int ring_id, vertex_id;
+        double x, y;
+
+        std::getline(ss, tok, ','); ring_id   = std::stoi(tok);
+        std::getline(ss, tok, ','); vertex_id = std::stoi(tok);
+        std::getline(ss, tok, ','); x         = std::stod(tok);
+        std::getline(ss, tok, ','); y         = std::stod(tok);
+
+        if (ringMap.find(ring_id) == ringMap.end()) {
+            ringMap[ring_id].id = ring_id;
+        }
+        ringMap[ring_id].pts.push_back({x, y});
+    }
+
+    // Convert map to sorted vector (ring 0 first, then 1, 2, ...)
+    std::vector<Ring> rings;
+    for (auto &[id, ring] : ringMap)
+        rings.push_back(ring);
+    std::sort(rings.begin(), rings.end(),
+              [](const Ring &a, const Ring &b){ return a.id < b.id; });
+
+    return rings;
 }
 
 int countActive() {
-    // TODO (Carl Jameson Zabala Padilla)
-    return 0;
+    int count = 0;
+    for (const auto &v : gV)
+        if (v.active) count++;
+    return count;
 }
 
 std::vector<std::vector<int>> collectRings() {
-    // TODO (Carl Jameson Zabala Padilla)
-    return {};
+     std::vector<std::vector<int>> result(gAnchor.size());
+
+    for (int r = 0; r < (int)gAnchor.size(); r++) {
+        int start = gAnchor[r];
+        int cur   = start;
+        do {
+            result[r].push_back(cur);
+            cur = gV[cur].next;
+        } while (cur != start);
+    }
+
+    return result;
 }
 
 std::string fmtCoord(double v) {
-    // TODO (Carl Jameson Zabala Padilla)
-    (void)v;
-    return "0";
+    std::ostringstream oss;
+    oss << std::setprecision(15) << v;  // enough precision, no trailing zeros
+    std::string s = oss.str();
+    return s;
 }
 
 void buildLL(const std::vector<Ring> &rings) {
@@ -207,10 +253,99 @@ void buildLL(const std::vector<Ring> &rings) {
 // ============================================================
 
 int main(int argc, char *argv[]) {
-    // TODO (Carl Jameson Zabala Padilla)
     if (argc < 3) {
         std::cerr << "Usage: " << argv[0] << " <input.csv> <target_vertices>\n";
         return 1;
     }
+
+    // 1. Parse arguments
+    std::string inputFile = argv[1];
+    int targetN = std::stoi(argv[2]);
+
+    // 2. Read input
+    std::vector<Ring> rings;
+    try {
+        rings = readCSV(inputFile);
+    } catch (const std::exception &e) {
+        std::cerr << "Error reading CSV: " << e.what() << "\n";
+        return 1;
+    }
+
+    // 3. Build linked list and initialise candidates
+    buildLL(rings);
+    double inputArea = 0.0;
+    for (int r = 0; r < (int)gAnchor.size(); r++) {
+        std::vector<Point> pts;
+        int start = gAnchor[r], cur = start;
+        do { pts.push_back(gV[cur].pt); cur = gV[cur].next; } while (cur != start);
+        inputArea += signedArea(pts);
+    }
+    initCands();
+
+    // 4. APSC loop — collapse until target reached or no valid collapse left
+    while (countActive() > targetN && !gHeap.empty()) {
+        int cid = gHeap.topId();
+        gHeap.pop();
+
+        if (cid < 0 || cid >= (int)gCands.size()) continue;
+        Cand &c = gCands[cid];
+        if (!c.valid) continue;
+
+        // Skip if any vertex in this candidate has been deactivated
+        if (!gV[c.iA].active || !gV[c.iB].active ||
+            !gV[c.iC].active || !gV[c.iD].active) continue;
+
+        // Topology check before committing
+        if (!topoOK(c.iA, c.iB, c.iC, c.iD, c.E)) continue;
+
+        // Commit the collapse: replace B and C with E, deactivate C
+        gV[c.iB].pt     = c.E;
+        gV[c.iB].next   = c.iD;
+        gV[c.iD].prev   = c.iB;
+        gV[c.iC].active = false;
+        c.valid         = false;
+
+        // Update anchor if needed
+        int ring = gV[c.iB].ringId;
+        if (gAnchor[ring] == c.iC)
+            gAnchor[ring] = c.iB;
+
+        // Rebuild candidates around the affected area
+        rebuildAround(c.iB);
+    }
+
+    // 5. Collect results
+    auto ringIndices = collectRings();
+
+    // 6. Print CSV output
+    std::cout << "ring_id,vertex_id,x,y\n";
+    double outputArea = 0.0;
+    double totalDisp  = 0.0;
+
+    for (int r = 0; r < (int)ringIndices.size(); r++) {
+        std::vector<Point> pts;
+        for (int idx : ringIndices[r])
+            pts.push_back(gV[idx].pt);
+
+        outputArea += signedArea(pts);
+
+        for (int v = 0; v < (int)ringIndices[r].size(); v++) {
+            int idx = ringIndices[r][v];
+            std::cout << r << "," << v << ","
+                      << fmtCoord(gV[idx].pt.x) << ","
+                      << fmtCoord(gV[idx].pt.y) << "\n";
+        }
+    }
+
+    // Compute total areal displacement from all candidates
+    for (const auto &c : gCands)
+        if (c.valid) totalDisp += c.disp;
+
+    // 7. Print area stats
+    std::cout << std::scientific << std::setprecision(6);
+    std::cout << "Total signed area in input: "  << inputArea  << "\n";
+    std::cout << "Total signed area in output: " << outputArea << "\n";
+    std::cout << "Total areal displacement: "    << totalDisp  << "\n";
+
     return 0;
 }
