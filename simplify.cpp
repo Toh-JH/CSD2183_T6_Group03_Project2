@@ -86,10 +86,10 @@ class MinHeap {
     std::vector<Node>            H;
     std::unordered_map<int,int>  pos;
 
+    /** True if H[a] should sit above H[b] in the min-heap. */
     bool less(int a, int b) const {
-        // TODO (Yang Hao Peng)
-        (void)a; (void)b;
-        return false;
+        if (H[a].key != H[b].key) return H[a].key < H[b].key;
+        return H[a].sec < H[b].sec;
     }
     void swp(int a, int b) {
         // TODO (Yang Hao Peng)
