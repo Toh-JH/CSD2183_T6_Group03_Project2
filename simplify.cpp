@@ -132,8 +132,38 @@ static int gNextId = 0;
 
 int buildCand(int iA, int iB, int iC, int iD) {
     // TODO (Tan Che Fong)
-    (void)iA; (void)iB; (void)iC; (void)iD;
-    return -1;
+    const Point& A = gV[iA].pt, & B = gV[iB].pt, & C = gV[iC].pt, & D = gV[iD].pt;
+    double adx = D.x - A.x, ady = D.y - A.y, ad2 = adx * adx + ady * ady;
+    if (ad2 < 1e-20)
+    {
+        return -1;
+    }
+
+    double S2 = A.x * (B.y - D.y) + B.x * (C.y - A.y) + C.x * (D.y - B.y) + D.x * (A.y - C.y);
+    double ABcrossAD = (B.x - A.x) * ady - (B.y - A.y) * adx;
+
+    Point E;
+    if (std::abs(ABcrossAD) > 1e-10 * ad2)
+    {
+        double t = S2 / ABcrossAD;
+        E = { A.x + t * (B.x - A.x),  A.y + t * (B.y - A.y) };
+    }
+    else
+    {
+        double rD = (D.x - A.x) * ady - (D.y - A.y) * adx;
+        double CDcrossAD = (C.x - D.x) * ady - (C.y - D.y) * adx;
+        if (std::abs(CDcrossAD) < 1e-10 * ad2)
+        {
+            return -1;
+        }
+
+        double s = (S2 - rD) / CDcrossAD;
+        E = { D.x + s * (C.x - D.x),  D.y + s * (C.y - D.y) };
+    }
+    double disp = 0.5 * (std::abs(cross2(A, B, E)) + std::abs(cross2(E, C, D)));
+    int id = gNextId++;
+    gCands.push_back({ iA, iB, iC, iD, E, disp, true });
+    return id;
 }
 
 // ============================================================
