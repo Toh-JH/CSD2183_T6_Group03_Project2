@@ -413,11 +413,11 @@ std::vector<Ring> readCSV(const std::string &fn) {
 
         std::stringstream ss(line);
         std::string tok;
-        int ring_id, vertex_id;
+        int ring_id;
         double x, y;
 
         std::getline(ss, tok, ','); ring_id   = std::stoi(tok);
-        std::getline(ss, tok, ','); vertex_id = std::stoi(tok);
+        std::getline(ss, tok, ',');
         std::getline(ss, tok, ','); x         = std::stod(tok);
         std::getline(ss, tok, ','); y         = std::stod(tok);
 
