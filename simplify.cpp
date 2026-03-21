@@ -98,9 +98,15 @@ class MinHeap {
         pos[H[a].id] = a;
         pos[H[b].id] = b;
     }
+
+    /** Sift node at i toward the root. */
     void up(int i) {
-        // TODO (Yang Hao Peng)
-        (void)i;
+        while (i > 0) {
+            int p = (i - 1) / 2;
+            if (!less(i, p)) break;
+            swp(p, i);
+            i = p;
+        }
     }
     void dn(int i) {
         // TODO (Yang Hao Peng)
