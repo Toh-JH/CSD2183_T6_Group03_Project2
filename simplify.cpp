@@ -208,6 +208,9 @@ int rSize(int s) {
 // Candidate initialisation                           [Tan Che Fong]
 // ============================================================
 
+/*
+    Populate heap with one candidate per eligible B vertex
+*/
 void initCands() {
     // TODO (Tan Che Fong)
     int R = (int)gAnchor.size();
@@ -235,6 +238,9 @@ void initCands() {
 // Post-collapse rebuild                              [Tan Che Fong]
 // ============================================================
 
+/*
+    Invalidate stale candidates near iE and push new ones
+*/
 void rebuildAround(int iE) {
     // TODO (Tan Che Fong)
     int start = iE;
