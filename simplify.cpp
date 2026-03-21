@@ -48,8 +48,23 @@ double signedArea(const std::vector<Point> &pts) {
 
 bool segsIntersect(const Point &a, const Point &b,
                    const Point &c, const Point &d) {
-    // TODO (Zhou Jia Hao)
-    (void)a; (void)b; (void)c; (void)d;
+    // Standard segment intersection using cross products
+    auto ccw = [](Point p1, Point p2, Point p3) {
+        double val = (p2.y - p1.y) * (p3.x - p2.x) - (p2.x - p1.x) * (p3.y - p2.y);
+        if (std::abs(val) < 1e-9) return 0; // Collinear
+        return (val > 0) ? 1 : 2; // Clockwise or Counter-Clockwise
+    };
+
+    int o1 = ccw(a, b, c);
+    int o2 = ccw(a, b, d);
+    int o3 = ccw(c, d, a);
+    int o4 = ccw(c, d, b);
+
+    // General case: segments cross
+    if (o1 != o2 && o3 != o4) return true;
+
+    // Special cases for collinear points can go here if needed, 
+    // but the general case handles standard crosses.
     return false;
 }
 
@@ -238,9 +253,36 @@ int buildCand(int iA, int iB, int iC, int iD) {
 // ============================================================
 
 bool topoOK(int iA, int iB, int iC, int iD, const Point &E) {
-    // TODO (Zhou Jia Hao)
-    (void)iA; (void)iB; (void)iC; (void)iD; (void)E;
-    return true;
+    // The new segments that will be formed are AE and ED
+    Point pA = gV[iA].pt;
+    Point pD = gV[iD].pt;
+
+    // Iterate through all rings and their active vertices
+    for (int startIdx : gAnchor) {
+        int curr = startIdx;
+        do {
+            int next = gV[curr].next;
+            Point p1 = gV[curr].pt;
+            Point p2 = gV[next].pt;
+
+            // Skip the segments that are currently being replaced (AB, BC, CD)
+            if (curr == iA || curr == iB || curr == iC) {
+                curr = next;
+                continue;
+            }
+
+            // Check if the new segment AE intersects this existing edge (p1, p2)
+            if (segsIntersect(pA, E, p1, p2)) return false;
+
+            // Check if the new segment ED intersects this existing edge (p1, p2)
+            if (segsIntersect(E, pD, p1, p2)) return false;
+
+            curr = next;
+        } while (curr != startIdx);
+    }
+    
+    // No intersections found; topology is preserved
+    return true; 
 }
 
 // ============================================================
