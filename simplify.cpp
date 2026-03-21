@@ -126,9 +126,21 @@ public:
     bool empty() const { return H.empty(); }
     int  topId()  const { return H.empty() ? -1 : H[0].id; }
 
+    /** Insert new candidate or update existing one (decrease-key). */
     void upsert(double key, int sec, int id) {
-        // TODO (Yang Hao Peng)
-        (void)key; (void)sec; (void)id;
+        auto it = pos.find(id);
+        if (it == pos.end()) {
+            int i = (int)H.size();
+            H.push_back({ key, sec, id });
+            pos[id] = i;
+            up(i);
+        }
+        else {
+            int i = it->second;
+            H[i].key = key;
+            H[i].sec = sec;
+            up(i); dn(i);
+        }
     }
     void pop() {
         // TODO (Yang Hao Peng)
