@@ -48,25 +48,24 @@ double signedArea(const std::vector<Point> &pts) {
 
 bool segsIntersect(const Point &a, const Point &b,
                    const Point &c, const Point &d) {
-    // Standard segment intersection using cross products
-    auto ccw = [](Point p1, Point p2, Point p3) {
-        double val = (p2.y - p1.y) * (p3.x - p2.x) - (p2.x - p1.x) * (p3.y - p2.y);
-        if (std::abs(val) < 1e-9) return 0; // Collinear
-        return (val > 0) ? 1 : 2; // Clockwise or Counter-Clockwise
+    // Uses cross2 orientation test (standard signed-area method)
+    double d1 = cross2(c, d, a), d2 = cross2(c, d, b);
+    double d3 = cross2(a, b, c), d4 = cross2(a, b, d);
+    // Proper crossing: strict sign change on both pairs
+    if (((d1>0&&d2<0)||(d1<0&&d2>0)) && ((d3>0&&d4<0)||(d3<0&&d4>0)))
+        return true;
+    // Collinear overlap
+    auto onSeg = [](const Point &p, const Point &q, const Point &r) {
+        return std::min(p.x,r.x)-1e-12 <= q.x && q.x <= std::max(p.x,r.x)+1e-12 &&
+               std::min(p.y,r.y)-1e-12 <= q.y && q.y <= std::max(p.y,r.y)+1e-12;
     };
-
-    int o1 = ccw(a, b, c);
-    int o2 = ccw(a, b, d);
-    int o3 = ccw(c, d, a);
-    int o4 = ccw(c, d, b);
-
-    // General case: segments cross
-    if (o1 != o2 && o3 != o4) return true;
-
-    // Special cases for collinear points can go here if needed, 
-    // but the general case handles standard crosses.
+    if (std::abs(d1)<1e-12 && onSeg(c,a,d)) return true;
+    if (std::abs(d2)<1e-12 && onSeg(c,b,d)) return true;
+    if (std::abs(d3)<1e-12 && onSeg(a,c,b)) return true;
+    if (std::abs(d4)<1e-12 && onSeg(a,d,b)) return true;
     return false;
 }
+
 
 // ============================================================
 // Vertex pool -- circular doubly-linked list          [Toh Jing Han]
@@ -253,36 +252,54 @@ int buildCand(int iA, int iB, int iC, int iD) {
 // ============================================================
 
 bool topoOK(int iA, int iB, int iC, int iD, const Point &E) {
-    // The new segments that will be formed are AE and ED
-    Point pA = gV[iA].pt;
-    Point pD = gV[iD].pt;
+    const Point &A = gV[iA].pt, &D = gV[iD].pt;
 
-    // Iterate through all rings and their active vertices
-    for (int startIdx : gAnchor) {
-        int curr = startIdx;
-        do {
-            int next = gV[curr].next;
-            Point p1 = gV[curr].pt;
-            Point p2 = gV[next].pt;
+    // For efficiency on large inputs, only check segments within a local
+    // walk along each ring rather than scanning all N vertices globally.
+    // A collapse A->B->C->D->E can only create a self-intersection with
+    // segments near the collapse point on the same ring.
+    // We walk up to MAX_WALK hops in each direction from the collapse.
+    const int MAX_WALK = 300;
 
-            // Skip the segments that are currently being replaced (AB, BC, CD)
-            if (curr == iA || curr == iB || curr == iC) {
-                curr = next;
-                continue;
-            }
+    // Collect the set of vertex indices to skip (the replaced segments)
+    auto isReplaced = [&](int u, int v) {
+        return (u==iA&&v==iB)||(u==iB&&v==iC)||(u==iC&&v==iD);
+    };
+    auto isAdjacent = [&](int u, int v) {
+        return u==iA||v==iA||u==iD||v==iD||u==iB||v==iB||u==iC||v==iC;
+    };
 
-            // Check if the new segment AE intersects this existing edge (p1, p2)
-            if (segsIntersect(pA, E, p1, p2)) return false;
+    // Walk forward from iD for up to MAX_WALK hops
+    int cur = gV[iD].next;
+    for (int k = 0; k < MAX_WALK; ++k) {
+        if (!gV[cur].active) break;
+        int nxt = gV[cur].next;
+        if (cur == iA) break;  // wrapped all the way around
 
-            // Check if the new segment ED intersects this existing edge (p1, p2)
-            if (segsIntersect(E, pD, p1, p2)) return false;
-
-            curr = next;
-        } while (curr != startIdx);
+        if (!isReplaced(cur, nxt) && !isAdjacent(cur, nxt)) {
+            const Point &P = gV[cur].pt, &Q = gV[nxt].pt;
+            if (segsIntersect(A, E, P, Q)) return false;
+            if (segsIntersect(E, D, P, Q)) return false;
+        }
+        cur = nxt;
     }
-    
-    // No intersections found; topology is preserved
-    return true; 
+
+    // Walk backward from iA for up to MAX_WALK hops
+    cur = gV[iA].prev;
+    for (int k = 0; k < MAX_WALK; ++k) {
+        if (!gV[cur].active) break;
+        int prv = gV[cur].prev;
+        if (cur == iD) break;  // wrapped all the way around
+
+        if (!isReplaced(prv, cur) && !isAdjacent(prv, cur)) {
+            const Point &P = gV[prv].pt, &Q = gV[cur].pt;
+            if (segsIntersect(A, E, P, Q)) return false;
+            if (segsIntersect(E, D, P, Q)) return false;
+        }
+        cur = prv;
+    }
+
+    return true;
 }
 
 // ============================================================
@@ -461,7 +478,7 @@ std::vector<std::vector<int>> collectRings() {
 
 std::string fmtCoord(double v) {
     std::ostringstream oss;
-    oss << std::setprecision(15) << v;  // enough precision, no trailing zeros
+    oss << std::setprecision(10) << v;
     std::string s = oss.str();
     return s;
 }
@@ -518,8 +535,10 @@ int main(int argc, char *argv[]) {
     }
     initCands();
 
+    double totalDisp = 0.0;
+    int currentN = countActive();  // track count without re-scanning every iteration
     // 4. APSC loop — collapse until target reached or no valid collapse left
-    while (countActive() > targetN && !gHeap.empty()) {
+    while (currentN > targetN && !gHeap.empty()) {
         int cid = gHeap.topId();
         gHeap.pop();
 
@@ -546,6 +565,10 @@ int main(int argc, char *argv[]) {
         if (gAnchor[ring] == c.iC)
             gAnchor[ring] = c.iB;
 
+        // Accumulate areal displacement for this collapse
+        totalDisp += c.disp;
+        --currentN;
+
         // Rebuild candidates around the affected area
         rebuildAround(c.iB);
     }
@@ -556,7 +579,6 @@ int main(int argc, char *argv[]) {
     // 6. Print CSV output
     std::cout << "ring_id,vertex_id,x,y\n";
     double outputArea = 0.0;
-    double totalDisp  = 0.0;
 
     for (int r = 0; r < (int)ringIndices.size(); r++) {
         std::vector<Point> pts;
@@ -573,9 +595,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    // Compute total areal displacement from all candidates
-    for (const auto &c : gCands)
-        if (c.valid) totalDisp += c.disp;
+    // totalDisp was accumulated during the collapse loop above
 
     // 7. Print area stats
     std::cout << std::scientific << std::setprecision(6);

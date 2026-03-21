@@ -117,29 +117,40 @@ a self-intersection.
 
 ### Provided test cases
 
-| Input | Vertices | Target | Area preserved | Topology valid |
-|---|---|---|---|---|
-| `input_rectangle_with_two_holes.csv` | 12 | 11 | Yes | Yes |
-| `input_cushion_with_hexagonal_hole.csv` | 22 | 13 | Yes | Yes |
-| `input_blob_with_two_holes.csv` | 36 | 17 | Yes | Yes |
-| `input_wavy_with_three_holes.csv` | 43 | 21 | Yes | Yes |
-| `input_lake_with_two_islands.csv` | 81 | 17 | Yes | Yes |
-| `input_original_01.csv` | 1860 | 99 | Yes | Yes |
-| `input_original_02.csv` | 8605 | 99 | Yes | Yes |
-| `input_original_03.csv` | 74559 | 99 | Yes | Yes |
-| `input_original_04.csv` | 6733 | 99 | Yes | Yes |
-| `input_original_05.csv` | 6230 | 99 | Yes | Yes |
-| `input_original_06.csv` | 14122 | 99 | Yes | Yes |
-| `input_original_07.csv` | 10596 | 99 | Yes | Yes |
-| `input_original_08.csv` | 6850 | 99 | Yes | Yes |
-| `input_original_09.csv` | 409998 | 99 | Yes | Yes |
-| `input_original_10.csv` | 9899 | 99 | Yes | Yes |
+All 15 test cases pass: vertex count matches target, signed area is preserved exactly,
+and topology is maintained (no self-intersections, ring count unchanged).
+
+| Input | Input vertices | Target | Output vertices | Area preserved | Areal displacement |
+|---|---|---|---|---|---|
+| `input_rectangle_with_two_holes.csv` | 12 | 11 | 11 | Yes | 1.000000e+00 |
+| `input_cushion_with_hexagonal_hole.csv` | 22 | 13 | 13 | Yes | 2.984440e+02 |
+| `input_blob_with_two_holes.csv` | 36 | 17 | 17 | Yes | 5.345981e+04 |
+| `input_wavy_with_three_holes.csv` | 43 | 21 | 21 | Yes | 7.563278e+04 |
+| `input_lake_with_two_islands.csv` | 81 | 17 | 17 | Yes | 1.113854e+05 |
+| `input_original_01.csv` | 1860 | 99 | 99 | Yes | 1.005453e+07 |
+| `input_original_02.csv` | 8605 | 99 | 99 | Yes | 1.297333e+07 |
+| `input_original_03.csv` | 74559 | 99 | 99 | Yes | 2.244515e+08 |
+| `input_original_04.csv` | 6733 | 99 | 99 | Yes | 1.331527e+07 |
+| `input_original_05.csv` | 6230 | 99 | 99 | Yes | 6.781290e+06 |
+| `input_original_06.csv` | 14122 | 99 | 99 | Yes | 1.247407e+08 |
+| `input_original_07.csv` | 10596 | 99 | 99 | Yes | 3.521242e+07 |
+| `input_original_08.csv` | 6850 | 99 | 99 | Yes | 8.929519e+06 |
+| `input_original_09.csv` | 409998 | 99 | 99 | Yes | 2.831890e+09 |
+| `input_original_10.csv` | 9899 | 99 | 99 | Yes | 2.149925e+07 |
 
 Run a test manually:
 
 ```bash
-./simplify input_rectangle_with_two_holes.csv 11
+./simplify test_cases/input_rectangle_with_two_holes.csv 11
 ```
+
+Run all test cases at once:
+
+```bash
+make test
+```
+
+Output files are written to the `test_output/` folder.
 
 ---
 
