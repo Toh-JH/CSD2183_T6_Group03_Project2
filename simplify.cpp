@@ -26,16 +26,20 @@
 
 struct Point { double x, y; };
 
+/** 2-D cross product of (a->b) and (a->c). = 2 * signed area of triangle abc. */
 inline double cross2(const Point &a, const Point &b, const Point &c) {
-    // TODO (Toh Jing Han)
-    (void)a; (void)b; (void)c;
-    return 0.0;
+    return (b.x - a.x)*(c.y - a.y) - (b.y - a.y)*(c.x - a.x);
 }
 
+/** Shoelace signed area -- positive = CCW, negative = CW. */
 double signedArea(const std::vector<Point> &pts) {
-    // TODO (Toh Jing Han)
-    (void)pts;
-    return 0.0;
+    double s = 0.0;
+    int n = (int)pts.size();
+    for (int i = 0; i < n; ++i) {
+        const Point &a = pts[i], &b = pts[(i+1)%n];
+        s += a.x*b.y - b.x*a.y;
+    }
+    return 0.5*s;
 }
 
 // ============================================================
