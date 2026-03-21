@@ -108,9 +108,18 @@ class MinHeap {
             i = p;
         }
     }
+
+    /** Sift node at i toward the leaves. */
     void dn(int i) {
-        // TODO (Yang Hao Peng)
-        (void)i;
+        int n = (int)H.size();
+        for (;;) {
+            int s = i, l = 2 * i + 1, r = 2 * i + 2;
+            if (l < n && less(l, s)) s = l;
+            if (r < n && less(r, s)) s = r;
+            if (s == i) break;
+            swp(i, s);
+            i = s;
+        }
     }
 
 public:
