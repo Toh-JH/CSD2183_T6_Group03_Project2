@@ -142,8 +142,15 @@ public:
             up(i); dn(i);
         }
     }
+
+    /** Remove the minimum element. */
     void pop() {
-        // TODO (Yang Hao Peng)
+        if (H.empty()) return;
+        pos.erase(H[0].id);
+        int last = (int)H.size() - 1;
+        if (last > 0) { H[0] = H[last]; pos[H[0].id] = 0; }
+        H.pop_back();
+        if (!H.empty()) dn(0);
     }
     void remove(int id) {
         // TODO (Yang Hao Peng)
