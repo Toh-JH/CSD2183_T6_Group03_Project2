@@ -152,9 +152,17 @@ public:
         H.pop_back();
         if (!H.empty()) dn(0);
     }
+
+    /** Remove an arbitrary element by candidate id -- O(log n). */
     void remove(int id) {
-        // TODO (Yang Hao Peng)
-        (void)id;
+        auto it = pos.find(id);
+        if (it == pos.end()) return;
+        int i = it->second;
+        pos.erase(it);
+        int last = (int)H.size() - 1;
+        if (i != last) { H[i] = H[last]; pos[H[i].id] = i; }
+        H.pop_back();
+        if (i < (int)H.size()) { up(i); dn(i); }
     }
 };
 
