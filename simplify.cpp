@@ -467,8 +467,21 @@ std::string fmtCoord(double v) {
 }
 
 void buildLL(const std::vector<Ring> &rings) {
-    // TODO (Toh Jing Han)
-    (void)rings;
+     gV.clear(); gAnchor.clear(); gOrigSize.clear();
+    for (auto &ring : rings) {
+        int base = (int)gV.size(), n = (int)ring.pts.size();
+        gAnchor.push_back(base);
+        gOrigSize.push_back(n);
+        for (int i = 0; i < n; ++i) {
+            Vertex v;
+            v.pt     = ring.pts[i];
+            v.ringId = ring.id;
+            v.prev   = base + (i - 1 + n) % n;
+            v.next   = base + (i + 1) % n;
+            v.active = true;
+            gV.push_back(v);
+        }
+    }
 }
 
 // ============================================================
