@@ -154,10 +154,12 @@ bool topoOK(int iA, int iB, int iC, int iD, const Point &E) {
 // Ring-size helper                                   [Toh Jing Han]
 // ============================================================
 
+/** Count active vertices reachable from s following next pointers. */
 int rSize(int s) {
-    // TODO (Toh Jing Han)
-    (void)s;
-    return 0;
+    if (!gV[s].active) return 0;
+    int c = 0, cur = s;
+    do { ++c; cur = gV[cur].next; } while (cur != s && c < 2000000);
+    return c;
 }
 
 // ============================================================
