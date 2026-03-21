@@ -178,11 +178,59 @@ static std::unordered_map<int,int> gB2C;
 // ============================================================
 
 static int gNextId = 0;
+/*
+    For sequence A -> B -> C -> D, compute E and displacement cost.
+    Area-preservation constraint: (E-A)*AD=S2
+        where S2=2*signed_area(ABCD) and x is the 2D cross product.
+    
+    Primary (ABcrossAD!=0) -- E on line AB extended:
+        ABcrossAD=(B-A)*AD
+        t=S2/ABcrossAD
+        E=A+t*(B-A)         // Makes area (A,B,E)=0
 
+    Fallback (ABcrossAD ~0, A/B/D collinear) -- E on line DC extended:
+        rD=(D-A)*AD (=|AD|^2)
+        CDcrossAD=(C-D)*AD
+        s=(S2-rD)/CDcrossAD
+        E=D+s*(C-D)         // Makes area (E,C,D)=0
+
+    disp=|area(A,B,E)|+|area(E,C,D)|
+    Returns new candidate id or -1 if degenerate
+*/
 int buildCand(int iA, int iB, int iC, int iD) {
     // TODO (Tan Che Fong)
-    (void)iA; (void)iB; (void)iC; (void)iD;
-    return -1;
+    const Point& A = gV[iA].pt, & B = gV[iB].pt, & C = gV[iC].pt, & D = gV[iD].pt;
+    double adx = D.x - A.x, ady = D.y - A.y, ad2 = adx * adx + ady * ady;
+    if (ad2 < 1e-20)
+    {
+        return -1;
+    }
+
+    double S2 = A.x * (B.y - D.y) + B.x * (C.y - A.y) + C.x * (D.y - B.y) + D.x * (A.y - C.y);
+    double ABcrossAD = (B.x - A.x) * ady - (B.y - A.y) * adx;
+
+    Point E;
+    if (std::abs(ABcrossAD) > 1e-10 * ad2)
+    {
+        double t = S2 / ABcrossAD;
+        E = { A.x + t * (B.x - A.x),  A.y + t * (B.y - A.y) };
+    }
+    else
+    {
+        double rD = (D.x - A.x) * ady - (D.y - A.y) * adx;
+        double CDcrossAD = (C.x - D.x) * ady - (C.y - D.y) * adx;
+        if (std::abs(CDcrossAD) < 1e-10 * ad2)
+        {
+            return -1;
+        }
+
+        double s = (S2 - rD) / CDcrossAD;
+        E = { D.x + s * (C.x - D.x),  D.y + s * (C.y - D.y) };
+    }
+    double disp = 0.5 * (std::abs(cross2(A, B, E)) + std::abs(cross2(E, C, D)));
+    int id = gNextId++;
+    gCands.push_back({ iA, iB, iC, iD, E, disp, true });
+    return id;
 }
 
 // ============================================================
@@ -211,17 +259,99 @@ int rSize(int s) {
 // Candidate initialisation                           [Tan Che Fong]
 // ============================================================
 
+/*
+    Populate heap with one candidate per eligible B vertex
+*/
 void initCands() {
     // TODO (Tan Che Fong)
+    int R = (int)gAnchor.size();
+    for (int r = 0; r < R; ++r)
+    {
+        int base = gAnchor[r], n = gOrigSize[r];
+        if (n < 4) continue;
+
+        for (int i = 0; i < n; ++i)
+        {
+            int iA = base + i, iB = gV[iA].next, iC = gV[iB].next, iD = gV[iC].next;
+            if (iD == iA || iB == iD) continue;
+            if (gB2C.count(iB)) continue;
+
+            int id = buildCand(iA, iB, iC, iD);
+            if (id < 0) continue;
+
+            gB2C[iB] = id;
+            gHeap.upsert(gCands[id].disp, -iD, id);
+        }
+    }
 }
 
 // ============================================================
 // Post-collapse rebuild                              [Tan Che Fong]
 // ============================================================
 
+/*
+    Invalidate stale candidates near iE and push new ones
+*/
 void rebuildAround(int iE) {
     // TODO (Tan Che Fong)
-    (void)iE;
+    int start = iE;
+    for (int k = 0; k < 2; ++k)
+    {
+        int p = gV[start].prev;
+        if (!gV[p].active || p == iE)
+        {
+            break;
+        }
+        start = p;
+    }
+
+    int cur = start;
+    for (int k = 0; k < 6; ++k)
+    {
+        if (!gV[cur].active)
+        {
+            break;
+        }
+
+        int iA2 = gV[cur].prev, iC2 = gV[cur].next;
+        if (!gV[iA2].active || !gV[iC2].active)
+        {
+            cur = gV[cur].next;
+            continue;
+        }
+
+        int iD2 = gV[iC2].next;
+        if (!gV[iD2].active)
+        {
+            cur = gV[cur].next;
+            continue;
+        }
+
+        if (iA2 == iC2 || cur == iD2 || iA2 == cur)
+        {
+            cur = gV[cur].next;
+            continue;
+        }
+
+        auto it = gB2C.find(cur);
+        if (it != gB2C.end())
+        {
+            gHeap.remove(it->second);
+            gCands[it->second].valid = false;
+            gB2C.erase(it);
+        }
+
+        int id = buildCand(iA2, cur, iC2, iD2);
+        if (id >= 0)
+        {
+            gB2C[cur] = id;
+            gHeap.upsert(gCands[id].disp, -iD2, id);
+        }
+
+        int nxt = gV[cur].next;
+        if (nxt == start) break;
+        cur = nxt;
+    }
 }
 
 struct Ring { int id; std::vector<Point> pts; };
