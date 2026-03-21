@@ -90,38 +90,83 @@ class MinHeap {
     std::vector<Node>            H;
     std::unordered_map<int,int>  pos;
 
+    /** True if H[a] should sit above H[b] in the min-heap. */
     bool less(int a, int b) const {
-        // TODO (Yang Hao Peng)
-        (void)a; (void)b;
-        return false;
+        if (H[a].key != H[b].key) return H[a].key < H[b].key;
+        return H[a].sec < H[b].sec;
     }
+
+    /** Swap H[a] and H[b], keeping pos consistent. */
     void swp(int a, int b) {
-        // TODO (Yang Hao Peng)
-        (void)a; (void)b;
+        std::swap(H[a], H[b]);
+        pos[H[a].id] = a;
+        pos[H[b].id] = b;
     }
+
+    /** Sift node at i toward the root. */
     void up(int i) {
-        // TODO (Yang Hao Peng)
-        (void)i;
+        while (i > 0) {
+            int p = (i - 1) / 2;
+            if (!less(i, p)) break;
+            swp(p, i);
+            i = p;
+        }
     }
+
+    /** Sift node at i toward the leaves. */
     void dn(int i) {
-        // TODO (Yang Hao Peng)
-        (void)i;
+        int n = (int)H.size();
+        for (;;) {
+            int s = i, l = 2 * i + 1, r = 2 * i + 2;
+            if (l < n && less(l, s)) s = l;
+            if (r < n && less(r, s)) s = r;
+            if (s == i) break;
+            swp(i, s);
+            i = s;
+        }
     }
 
 public:
     bool empty() const { return H.empty(); }
     int  topId()  const { return H.empty() ? -1 : H[0].id; }
 
+    /** Insert new candidate or update existing one (decrease-key). */
     void upsert(double key, int sec, int id) {
-        // TODO (Yang Hao Peng)
-        (void)key; (void)sec; (void)id;
+        auto it = pos.find(id);
+        if (it == pos.end()) {
+            int i = (int)H.size();
+            H.push_back({ key, sec, id });
+            pos[id] = i;
+            up(i);
+        }
+        else {
+            int i = it->second;
+            H[i].key = key;
+            H[i].sec = sec;
+            up(i); dn(i);
+        }
     }
+
+    /** Remove the minimum element. */
     void pop() {
-        // TODO (Yang Hao Peng)
+        if (H.empty()) return;
+        pos.erase(H[0].id);
+        int last = (int)H.size() - 1;
+        if (last > 0) { H[0] = H[last]; pos[H[0].id] = 0; }
+        H.pop_back();
+        if (!H.empty()) dn(0);
     }
+
+    /** Remove an arbitrary element by candidate id -- O(log n). */
     void remove(int id) {
-        // TODO (Yang Hao Peng)
-        (void)id;
+        auto it = pos.find(id);
+        if (it == pos.end()) return;
+        int i = it->second;
+        pos.erase(it);
+        int last = (int)H.size() - 1;
+        if (i != last) { H[i] = H[last]; pos[H[i].id] = i; }
+        H.pop_back();
+        if (i < (int)H.size()) { up(i); dn(i); }
     }
 };
 
