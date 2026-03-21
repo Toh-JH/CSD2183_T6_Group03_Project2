@@ -91,9 +91,12 @@ class MinHeap {
         if (H[a].key != H[b].key) return H[a].key < H[b].key;
         return H[a].sec < H[b].sec;
     }
+
+    /** Swap H[a] and H[b], keeping pos consistent. */
     void swp(int a, int b) {
-        // TODO (Yang Hao Peng)
-        (void)a; (void)b;
+        std::swap(H[a], H[b]);
+        pos[H[a].id] = a;
+        pos[H[b].id] = b;
     }
     void up(int i) {
         // TODO (Yang Hao Peng)
