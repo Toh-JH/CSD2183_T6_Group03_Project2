@@ -82,6 +82,9 @@ static std::vector<Vertex> gV;
 static std::vector<int>    gAnchor;    // one active vertex per ring
 static std::vector<int>    gOrigSize;  // original size of each ring
 
+// Global bounding box of the entire input polygon (set once in buildLL)
+static double gBboxMinX, gBboxMaxX, gBboxMinY, gBboxMaxY;
+
 // ============================================================
 // Collapse candidate                                 [Toh Jing Han]
 // ============================================================
@@ -242,6 +245,12 @@ int buildCand(int iA, int iB, int iC, int iD) {
         E = { D.x + s * (C.x - D.x),  D.y + s * (C.y - D.y) };
     }
     double disp = 0.5 * (std::abs(cross2(A, B, E)) + std::abs(cross2(E, C, D)));
+
+    // Reject E if it lands outside the global polygon bounding box.
+    // This prevents degenerate collapses that place E wildly outside the shape.
+    if (E.x < gBboxMinX || E.x > gBboxMaxX || E.y < gBboxMinY || E.y > gBboxMaxY)
+        return -1;
+
     int id = gNextId++;
     gCands.push_back({ iA, iB, iC, iD, E, disp, true });
     return id;
@@ -499,6 +508,20 @@ void buildLL(const std::vector<Ring> &rings) {
             gV.push_back(v);
         }
     }
+    // Compute global bounding box for E-placement sanity check
+    gBboxMinX = gBboxMinY =  1e18;
+    gBboxMaxX = gBboxMaxY = -1e18;
+    for (auto &v : gV) {
+        gBboxMinX = std::min(gBboxMinX, v.pt.x);
+        gBboxMaxX = std::max(gBboxMaxX, v.pt.x);
+        gBboxMinY = std::min(gBboxMinY, v.pt.y);
+        gBboxMaxY = std::max(gBboxMaxY, v.pt.y);
+    }
+    // Add 10% margin so slightly extrapolated E values are still accepted
+    double bboxSpan = std::max(gBboxMaxX - gBboxMinX, gBboxMaxY - gBboxMinY);
+    double bboxMargin = 0.1 * bboxSpan;
+    gBboxMinX -= bboxMargin; gBboxMaxX += bboxMargin;
+    gBboxMinY -= bboxMargin; gBboxMaxY += bboxMargin;
 }
 
 // ============================================================

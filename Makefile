@@ -19,7 +19,7 @@ $(TARGET): $(SRC)
 # Run every test case and write results to $(OUT_DIR)/
 test: $(TARGET)
 	mkdir -p $(OUT_DIR)
-	./$(TARGET) $(TEST_DIR)/input_rectangle_with_two_holes.csv    11 > $(OUT_DIR)/output_rectangle_with_two_holes.txt
+	./$(TARGET) $(TEST_DIR)/input_rectangle_with_two_holes.csv     7 > $(OUT_DIR)/output_rectangle_with_two_holes.txt
 	./$(TARGET) $(TEST_DIR)/input_cushion_with_hexagonal_hole.csv  13 > $(OUT_DIR)/output_cushion_with_hexagonal_hole.txt
 	./$(TARGET) $(TEST_DIR)/input_blob_with_two_holes.csv          17 > $(OUT_DIR)/output_blob_with_two_holes.txt
 	./$(TARGET) $(TEST_DIR)/input_wavy_with_three_holes.csv        21 > $(OUT_DIR)/output_wavy_with_three_holes.txt
